@@ -447,7 +447,15 @@ namespace System.Collections.Generic
 
                 try
                 {
-                    collection.CopyTo(_nodes, oldSize);
+                    if (items is (TElement Element, TPriority Priority)[] array)
+                    {
+                        // Use the array-specific copy path instead of ICollection<T>.CopyTo.
+                        Array.Copy(array, 0, _nodes, oldSize, count);
+                    }
+                    else
+                    {
+                        collection.CopyTo(_nodes, oldSize);
+                    }
                 }
                 catch
                 {
