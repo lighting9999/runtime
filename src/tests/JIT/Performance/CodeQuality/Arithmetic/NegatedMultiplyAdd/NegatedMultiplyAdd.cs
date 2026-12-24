@@ -1,0 +1,69 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+using System;
+using System.Runtime.CompilerServices;
+using Xunit;
+
+public class NegatedMultiplyAddTests
+{
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int MulAddInt32(int left, int right, int addend)
+    {
+        return unchecked((-left * -right) + addend);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static long MulAddInt64(long left, long right, long addend)
+    {
+        return unchecked((-left * -right) + addend);
+    }
+
+    [Fact]
+    public static int TestEntryPoint()
+    {
+        int[] intValues =
+        {
+            int.MinValue, int.MinValue + 1, -46341, -3, -2, -1, 0, 1, 2, 3, 46340, int.MaxValue
+        };
+
+        foreach (int left in intValues)
+        {
+            foreach (int right in intValues)
+            {
+                foreach (int addend in intValues)
+                {
+                    int actual = MulAddInt32(left, right, addend);
+                    int expected = unchecked((left * right) + addend);
+                    if (actual != expected)
+                    {
+                        return -1;
+                    }
+                }
+            }
+        }
+
+        long[] longValues =
+        {
+            long.MinValue, long.MinValue + 1, -3037000500L, -3L, -2L, -1L, 0L, 1L, 2L, 3L, 3037000499L, long.MaxValue
+        };
+
+        foreach (long left in longValues)
+        {
+            foreach (long right in longValues)
+            {
+                foreach (long addend in longValues)
+                {
+                    long actual = MulAddInt64(left, right, addend);
+                    long expected = unchecked((left * right) + addend);
+                    if (actual != expected)
+                    {
+                        return -1;
+                    }
+                }
+            }
+        }
+
+        return 100;
+    }
+}
