@@ -19,6 +19,18 @@ public class NegatedMultiplyAddTests
         return unchecked((-left * -right) + addend);
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static int CheckedMulAddInt32(int left, int right, int addend)
+    {
+        return checked((-left * -right) + addend);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static long CheckedMulAddInt64(long left, long right, long addend)
+    {
+        return checked((-left * -right) + addend);
+    }
+
     [Fact]
     public static int TestEntryPoint()
     {
@@ -62,6 +74,25 @@ public class NegatedMultiplyAddTests
                     }
                 }
             }
+        }
+
+        // Checked negation of the minimum value must still throw before the multiply.
+        try
+        {
+            _ = CheckedMulAddInt32(int.MinValue, 0, 0);
+            return -1;
+        }
+        catch (OverflowException)
+        {
+        }
+
+        try
+        {
+            _ = CheckedMulAddInt64(long.MinValue, 0, 0);
+            return -1;
+        }
+        catch (OverflowException)
+        {
         }
 
         return 100;
