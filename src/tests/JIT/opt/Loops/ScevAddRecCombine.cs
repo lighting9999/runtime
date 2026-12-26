@@ -24,7 +24,7 @@ public class ScevAddRecCombine
             values[i] = i * 3;
         }
 
-        Assert.Equal(ExpectedStridedArray(values, 5, 100), SumStridedArray(values, 5, 100));
+        Assert.Equal(ExpectedStridedArray(5, 100), SumStridedArray(values, 5, 100));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -84,14 +84,11 @@ public class ScevAddRecCombine
         return sum;
     }
 
-    private static int ExpectedStridedArray(int[] values, int start, int count)
+    private static int ExpectedStridedArray(int start, int count)
     {
-        int sum = 0;
-        for (int i = 0; i < count; i++)
-        {
-            sum += values[start + (i * 3)];
-        }
-        return sum;
+        // values[index] = index * 3, so this is the closed form of
+        // Sum((start + 3*i) * 3), for i in [0, count).
+        return 3 * start * count + 9 * count * (count - 1) / 2;
     }
 
     private static int ExpectedSubtracting(int n) => n * (n + 1);
