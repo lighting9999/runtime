@@ -736,6 +736,14 @@ Scev* ScalarEvolutionContext::AnalyzeNew(BasicBlock* block, GenTree* tree, int d
         case GT_CAST:
         {
             GenTreeCast* cast = tree->AsCast();
+            // SCEV models fixed-width wrapping arithmetic. A checked cast can
+            // throw on overflow, so it must not be folded into a non-throwing
+            // symbolic expression.
+            if (cast->gtOverflow())
+            {
+                return nullptr;
+            }
+
             if ((cast->gtCastType != TYP_LONG) && (cast->gtCastType != TYP_ULONG))
             {
                 return nullptr;
@@ -754,6 +762,13 @@ Scev* ScalarEvolutionContext::AnalyzeNew(BasicBlock* block, GenTree* tree, int d
         case GT_MUL:
         case GT_LSH:
         {
+            // Do not erase checked arithmetic exceptions. SCEV expressions
+            // describe wrapping integral values, not operations that can throw.
+            if (tree->OperIs(GT_ADD, GT_SUB, GT_MUL) && tree->gtOverflow())
+            {
+                return nullptr;
+            }
+
             Scev* op1 = Analyze(block, tree->gtGetOp1(), depth + 1);
             if (op1 == nullptr)
                 return nullptr;
