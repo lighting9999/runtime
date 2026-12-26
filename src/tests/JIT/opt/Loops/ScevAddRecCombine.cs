@@ -79,7 +79,7 @@ public class ScevAddRecCombine
         int sum = 0;
         for (int i = 0; i < count; i++)
         {
-            sum += values[start + (i * 3)];
+            sum += values[start + (i * 3) - 2];
         }
         return sum;
     }
@@ -88,7 +88,7 @@ public class ScevAddRecCombine
     {
         // values[index] = index * 3, so this is the closed form of
         // Sum((start + 3*i) * 3), for i in [0, count).
-        return 3 * start * count + 9 * count * (count - 1) / 2;
+        return (3 * start - 6) * count + 9 * count * (count - 1) / 2;
     }
 
     private static int ExpectedSubtracting(int n) => n * (n + 1);
