@@ -837,7 +837,7 @@ Scev* ScalarEvolutionContext::CreateSimpleAddRec(GenTreePhi* headerPhi,
                                                  BasicBlock* stepDefBlock,
                                                  GenTree*    stepDefData)
 {
-    if (!stepDefData->OperIs(GT_ADD, GT_SUB))
+    if (!stepDefData->OperIs(GT_ADD, GT_SUB) || stepDefData->gtOverflow())
     {
         return nullptr;
     }
