@@ -1176,6 +1176,24 @@ Scev* ScalarEvolutionContext::Simplify(Scev* scev, const SimplificationAssumptio
                 }
             }
 
+            // Reuse identical operands before building a larger expression. SCEV
+            // nodes describe pure integral values, so x - x is exactly zero
+            // under the JIT's fixed-width integer semantics.
+            if (binop->OperIs(ScevOper::Sub) && Scev::Equals(op1, op2))
+            {
+                return NewConstant(binop->Type, 0);
+            }
+
+            // Canonicalize 0 - x as multiplication by -1. Materialization
+            // recognizes this form and emits a negation instead of a general
+            // subtraction from zero.
+            if (binop->OperIs(ScevOper::Sub) && op1->OperIs(ScevOper::Constant) &&
+                (((ScevConstant*)op1)->Value == 0))
+            {
+                Scev* negOne = NewConstant(op2->Type, -1);
+                return Simplify(NewBinop(ScevOper::Mul, op2, negOne), assumptions);
+            }
+
             if (binop->OperIs(ScevOper::Add, ScevOper::Sub) && op1->OperIs(ScevOper::AddRec) &&
                 op2->OperIs(ScevOper::AddRec))
             {
@@ -1254,6 +1272,18 @@ Scev* ScalarEvolutionContext::Simplify(Scev* scev, const SimplificationAssumptio
                         ScevBinop* newOp2 = NewBinop(binop->Oper, ((ScevBinop*)op1)->Op2, cns2);
                         ScevBinop* newAdd = NewBinop(ScevOper::Add, ((ScevBinop*)op1)->Op1, newOp2);
                         return Simplify(newAdd, assumptions);
+                    }
+
+                    // (a - c1) + c2 => a + (c2 - c1)
+                    // (a - c1) - c2 => a - (c1 + c2)
+                    if (op1->OperIs(ScevOper::Sub) && (((ScevBinop*)op1)->Op2->OperIs(ScevOper::Constant)))
+                    {
+                        ScevBinop* newOp2 = NewBinop(binop->OperIs(ScevOper::Add) ? ScevOper::Sub : ScevOper::Add,
+                                                     binop->OperIs(ScevOper::Add) ? cns2 : ((ScevBinop*)op1)->Op2,
+                                                     binop->OperIs(ScevOper::Add) ? ((ScevBinop*)op1)->Op2 : cns2);
+                        Scev* newExpr = NewBinop(binop->OperIs(ScevOper::Add) ? ScevOper::Add : ScevOper::Sub,
+                                                 ((ScevBinop*)op1)->Op1, newOp2);
+                        return Simplify(newExpr, assumptions);
                     }
                 }
 
