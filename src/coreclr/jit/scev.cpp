@@ -1825,12 +1825,57 @@ bool ScalarEvolutionContext::AddRecMayOverflow(ScevAddRec*                      
     // For signed bounds   (sext): sext(a + b) != sext(a) + sext(b) if a + b crosses -2^31 or 2^31 - 1.
     // For unsigned bounds (zext): zext(a + b) != zext(a) + zext(b) if a + b crosses 0 or 2^32 - 1.
     //
-    // We need to verify this condition for all i < bound where a = start, b =
-    // step + i.
-    //
-    // For now, we only handle the super duper simple case of unsigned bounds
-    // with addRec = <L, 0, 1> and a TYP_INT bound.
-    //
+    // For a constant start, step, and backedge bound, the recurrence is
+    // monotonic. Checking its first and last values is therefore sufficient
+    // to prove that every value in the recurrence remains representable.
+    int64_t startValue;
+    int64_t stepValue;
+    if (addRec->Start->GetConstantValue(m_compiler, &startValue) &&
+        addRec->Step->GetConstantValue(m_compiler, &stepValue))
+    {
+        for (unsigned i = 0; i < assumptions.NumBackEdgeTakenBound; i++)
+        {
+            Scev* bound = assumptions.BackEdgeTakenBound[i];
+            int64_t backEdgeCount;
+            if (!bound->TypeIs(TYP_INT) || !bound->GetConstantValue(m_compiler, &backEdgeCount) ||
+                (backEdgeCount < 0))
+            {
+                continue;
+            }
+
+            if (backEdgeCount == 0)
+            {
+                return false;
+            }
+
+            if (signedBound)
+            {
+                // The operands and bound are 32-bit values, so this product
+                // fits in int64_t. The recurrence is monotonic and the start
+                // is already representable by its SCEV type.
+                int64_t lastValue = startValue + stepValue * (backEdgeCount - 1);
+                if ((lastValue >= INT32_MIN) && (lastValue <= INT32_MAX))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                // Interpret the recurrence as unsigned 32-bit arithmetic.
+                // The largest possible product here fits in uint64_t.
+                uint64_t lastValue = static_cast<uint32_t>(startValue) +
+                                     static_cast<uint64_t>(static_cast<uint32_t>(stepValue)) *
+                                         static_cast<uint64_t>(backEdgeCount - 1);
+                if (lastValue <= UINT32_MAX)
+                {
+                    return false;
+                }
+            }
+        }
+    }
+
+    // Retain the existing symbolic-bound proof for the common unsigned
+    // {0,+,1} induction variable.
     if (signedBound)
     {
         return true;
